@@ -4,6 +4,8 @@ package com.valek.view.dashboard;
 import com.valek.model.User;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Cursor;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
@@ -16,7 +18,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class HomeView {
 
-    public VBox create(User user, long completedLessons) {
+    public VBox create(User user, long completedLessons, Runnable onContinue) {
 
         VBox root = new VBox(25);
         root.setPadding(new Insets(30));
@@ -99,7 +101,7 @@ public class HomeView {
         );
 
         // Карточка продолжения обучения
-        VBox continueCard = createContinueCard();
+        VBox continueCard = createContinueCard(onContinue);
 
         root.getChildren().addAll(
                 welcomeSection,
@@ -154,9 +156,9 @@ public class HomeView {
         return card;
     }
 
-    private VBox createContinueCard() {
+    private VBox createContinueCard(Runnable onContinue) {
 
-        VBox card = new VBox(15);
+        VBox card = new VBox(18);
         card.setPadding(new Insets(25));
         card.setMaxWidth(Double.MAX_VALUE);
 
@@ -187,10 +189,7 @@ public class HomeView {
                         "-fx-text-fill: white;"
         );
 
-        textContent.getChildren().addAll(
-                title,
-                description
-        );
+        textContent.getChildren().addAll(title, description);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -198,27 +197,35 @@ public class HomeView {
         Label rocket = new Label("🚀");
         rocket.setStyle("-fx-font-size: 48px;");
 
-        header.getChildren().addAll(
-                textContent,
-                spacer,
-                rocket
-        );
+        header.getChildren().addAll(textContent, spacer, rocket);
 
         Label hint = new Label(
-                "Твой следующий шаг — выбрать урок!"
+                "Мы сохранили твой прогресс. Продолжай с того места, где остановился!"
         );
-        hint.setPadding(new Insets(10, 15, 10, 15));
+        hint.setWrapText(true);
         hint.setStyle(
-                "-fx-background-color: white;" +
-                        "-fx-background-radius: 10;" +
-                        "-fx-text-fill: #1976D2;" +
-                        "-fx-font-size: 13px;" +
-                        "-fx-font-weight: bold;"
+                "-fx-text-fill: white;" +
+                        "-fx-font-size: 13px;"
         );
+
+        Button continueButton = new Button("Продолжить обучение  →");
+        continueButton.setCursor(Cursor.HAND);
+        continueButton.setPrefHeight(45);
+        continueButton.setStyle(
+                "-fx-background-color: white;" +
+                        "-fx-background-radius: 12;" +
+                        "-fx-text-fill: #1976D2;" +
+                        "-fx-font-size: 14px;" +
+                        "-fx-font-weight: bold;" +
+                        "-fx-padding: 10 22;"
+        );
+
+        continueButton.setOnAction(event -> onContinue.run());
 
         card.getChildren().addAll(
                 header,
-                hint
+                hint,
+                continueButton
         );
 
         return card;

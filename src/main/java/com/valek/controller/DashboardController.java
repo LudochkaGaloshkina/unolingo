@@ -7,7 +7,10 @@ import com.valek.dto.progressdto.ProgressSummaryDto;
 import com.valek.model.User;
 import com.valek.model.attempts.LessonAttempt;
 import com.valek.model.learningmodels.Course;
+import com.valek.model.learningmodels.CourseUnit;
 import com.valek.model.learningmodels.Lesson;
+import com.valek.service.learningservices.CourseService;
+import com.valek.service.learningservices.CourseUnitService;
 import com.valek.service.learningservices.ExerciseService;
 import com.valek.service.learningservices.LessonService;
 import com.valek.service.progress.LessonProgressService;
@@ -22,6 +25,7 @@ import javafx.scene.layout.VBox;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -37,6 +41,9 @@ public class DashboardController {
     private final LessonView lessonView;
     private final ExerciseView exerciseView;
     private final ExerciseCatalogView exerciseCatalogView;
+
+    private final CourseService courseService;
+    private final CourseUnitService courseUnitService;
 
     private final ExerciseService exerciseService;
     private final LessonService lessonService;
@@ -115,12 +122,11 @@ public class DashboardController {
     }
 
     private void showHome() {
-        contentBox.getChildren().setAll(
-                homeView.create(
-                        user,
-                        progressService.getCompletedLessons(user)
-                )
-        );
+        contentBox.getChildren().setAll(homeView.create(
+                user,
+                progressService.getCompletedLessons(user),
+                this::continueLearning
+        ));
     }
 
     private void showLearning() {
@@ -149,6 +155,59 @@ public class DashboardController {
         );
     }
 
+
+    private void continueLearning() {
+
+        // Получаем опубликованный курс текущего уровня пользователя
+        Course currentLevelCourse = courseService.getPublishedCourses()
+                .stream()
+                .filter(course -> String.valueOf(course.getLevel())
+                        .equalsIgnoreCase(user.getLevel()))
+                .findFirst()
+                .orElse(null);
+
+        if (currentLevelCourse == null) {
+            showLearning();
+            return;
+        }
+
+        // Получаем завершённые пользователем уроки
+        Set<Long> completedLessonIds = progressService.getCompletedLessonIds(user);
+
+        // Собираем уроки курса в правильном порядке
+        List<Lesson> courseLessons = new ArrayList<>();
+
+        List<CourseUnit> units = courseUnitService.getUnitsByCourse(currentLevelCourse.getId());
+
+        for (CourseUnit unit : units) {
+            courseLessons.addAll(
+                    lessonService.getPublishedLessonsByUnit(unit.getId())
+            );
+        }
+
+        // Находим первый незавершённый урок
+        Lesson nextLesson = courseLessons.stream()
+                .filter(lesson -> !completedLessonIds.contains(lesson.getId()))
+                .findFirst()
+                .orElse(null);
+
+        if (nextLesson == null) {
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setTitle("Обучение завершено");
+            alert.setHeaderText("Поздравляем!");
+            alert.setContentText(
+                    "Ты завершил все доступные уроки уровня " +
+                            user.getLevel() + "!"
+            );
+            alert.showAndWait();
+            return;
+        }
+
+        currentCourse = currentLevelCourse;
+        practiceMode = false;
+
+        showLesson(nextLesson);
+    }
 
     private boolean isLessonUnlocked(Lesson targetLesson) {
         Set<Long> completedLessonIds = progressService.getCompletedLessonIds(user);
