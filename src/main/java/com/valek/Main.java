@@ -28,7 +28,6 @@ public class Main extends Application {
         FXMLLoader loader = new FXMLLoader(
                 getClass().getResource("/fxml/AuthPages/login.fxml")
         );
-
         loader.setControllerFactory(context::getBean);
 
         Scene scene = new Scene(loader.load());

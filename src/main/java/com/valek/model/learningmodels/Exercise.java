@@ -28,6 +28,9 @@ public class Exercise {
 
     private int position;
 
+    @Column(name = "is_active", nullable = false)
+    private boolean active = true;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "lesson_id", nullable = false)
     private Lesson lesson;

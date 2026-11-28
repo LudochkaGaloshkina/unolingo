@@ -25,7 +25,8 @@ import java.util.function.Supplier;
 @Component
 public class ExerciseView {
 
-    public VBox create(ExerciseDto exercise, Runnable onBack, Function<String, Boolean> onCheck, Runnable onNext) {
+    public VBox create(ExerciseDto exercise, Runnable onBack, Function<String, Boolean> onCheck, Runnable onNext,
+                       boolean examMode, int currentQuestion, int totalQuestions) {
 
         VBox root = new VBox(25);
         root.setPadding(new Insets(35));
@@ -43,7 +44,7 @@ public class ExerciseView {
         root.getStylesheets().add(css.toExternalForm());
 
         // Верхняя часть экрана
-        HBox header = createHeader(onBack);
+        HBox header = createHeader(onBack, examMode);
 
         // Карточка с заданием
         VBox exerciseCard = new VBox(20);
@@ -57,6 +58,18 @@ public class ExerciseView {
                         "-fx-border-radius: 18;" +
                         "-fx-effect: dropshadow(gaussian, rgba(15,23,42,0.07), 15, 0, 0, 4);"
         );
+
+        if (examMode) {
+            Label examProgress = new Label("ЭКЗАМЕН · ВОПРОС " + currentQuestion + " ИЗ " + totalQuestions);
+
+            examProgress.setStyle(
+                    "-fx-font-size: 13px;" +
+                            "-fx-font-weight: bold;" +
+                            "-fx-text-fill: #2563EB;"
+            );
+
+            exerciseCard.getChildren().add(examProgress);
+        }
 
         VBox questionHeader = createQuestionHeader(exercise);
 
@@ -156,18 +169,15 @@ public class ExerciseView {
         return root;
     }
 
-    private HBox createHeader(Runnable onBack) {
-
+    private HBox createHeader(Runnable onBack, boolean examMode) {
         HBox header = new HBox();
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setMaxWidth(650);
 
-        Button backButton = new Button("←  Назад к уроку");
-        backButton.getStyleClass().add("back-button");
-
-        backButton.setOnAction(event -> onBack.run());
-
-        header.getChildren().add(backButton);
+        if (!examMode) {
+            Button backButton = new Button("←  Назад к уроку");
+            backButton.setOnAction(event -> onBack.run());
+            header.getChildren().add(backButton);
+        }
 
         return header;
     }

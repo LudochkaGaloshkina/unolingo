@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.mindrot.jbcrypt.BCrypt;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.regex.Pattern;
 
 @Service
@@ -85,6 +86,7 @@ public class AuthService {
         user.setPasswordHash(passwordHash);
         user.setRole("USER");
         user.setLevel(level);
+        user.setCreatedAt(LocalDateTime.now());
 
         userRepository.save(user);
     }

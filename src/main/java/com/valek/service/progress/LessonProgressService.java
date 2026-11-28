@@ -1,5 +1,6 @@
 package com.valek.service.progress;
 
+import com.valek.controller.DashboardController;
 import com.valek.model.User;
 import com.valek.model.UserDailyStatsId;
 import com.valek.model.attempts.ExerciseAttempt;
@@ -10,6 +11,7 @@ import com.valek.model.learningmodels.ExerciseOption;
 import com.valek.model.learningmodels.Lesson;
 import com.valek.model.UserDailyStats;
 import com.valek.repository.UserDailyStatsRepository;
+import com.valek.repository.UserRepository;
 import com.valek.repository.attemptreps.ExerciseAttemptRepository;
 import com.valek.repository.attemptreps.LessonAttemptRepository;
 import com.valek.repository.attemptreps.UserLessonProgressRepository;
@@ -30,6 +32,7 @@ public class LessonProgressService {
     private final ExerciseRepository exerciseRepository;
     private final UserLessonProgressRepository userLessonProgressRepository;
     private final UserDailyStatsRepository userDailyStatsRepository;
+    private final UserRepository userRepository;
 
     @Transactional
     public LessonAttempt startLessonAttempt(User user, Lesson lesson, int totalCount) {
@@ -166,5 +169,44 @@ public class LessonProgressService {
         finishLessonAttempt(lessonAttempt);
         updateLessonProgress(lessonAttempt);
         updateDailyStats(lessonAttempt);
+    }
+
+    @Transactional
+    public boolean completeExam(LessonAttempt lessonAttempt) {
+
+        if (lessonAttempt.getFinishedAt() != null) {
+            return lessonAttempt.getCorrectCount() * 100>= lessonAttempt.getTotalCount() * DashboardController.EXAM_PASSING_PERCENT;
+        }
+
+        if (lessonAttempt.getTotalCount() <= 0) {
+            throw new IllegalStateException("В экзамене нет вопросов");
+        }
+
+        finishLessonAttempt(lessonAttempt);
+
+        boolean passed = lessonAttempt.getCorrectCount() * 100 >= lessonAttempt.getTotalCount() * DashboardController.EXAM_PASSING_PERCENT;
+
+        if (!passed) {
+            return false;
+        }
+
+        updateLessonProgress(lessonAttempt);
+        updateDailyStats(lessonAttempt);
+        upgradeUserLevel(lessonAttempt.getUser());
+        return true;
+    }
+
+    @Transactional
+    public void upgradeUserLevel(User user) {
+        if ("A1".equalsIgnoreCase(user.getLevel())) {
+            user.setLevel("A2");
+        }
+        else if("A2".equalsIgnoreCase(user.getLevel())) user.setLevel("B1");
+        else if("B1".equalsIgnoreCase(user.getLevel())) user.setLevel("B2");
+        else if("B2".equalsIgnoreCase(user.getLevel())) user.setLevel("C1");
+        else if("C1".equalsIgnoreCase(user.getLevel())) user.setLevel("C2");
+        else return;
+
+        userRepository.save(user);
     }
 }

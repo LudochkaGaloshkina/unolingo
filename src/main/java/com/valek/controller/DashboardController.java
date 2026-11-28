@@ -50,7 +50,8 @@ public class DashboardController {
     private Lesson currentLesson;
     private Course currentCourse;
     private LessonAttempt currentLessonAttempt;
-
+    public static final Long A1_FINAL_EXAM_ID = 44L;
+    public static final int EXAM_PASSING_PERCENT = 70;
     // true — урок запущен из вкладки «Упражнения»
     private boolean practiceMode;
 
@@ -205,7 +206,6 @@ public class DashboardController {
     }
 
     private void showExercise() {
-
         if (currentExercises == null || currentExercises.isEmpty()) {
             return;
         }
@@ -216,29 +216,28 @@ public class DashboardController {
                 ? this::showExercises
                 : () -> showLesson(currentLesson);
 
-        contentBox.getChildren().setAll(
-                exerciseView.create(
-                        exercise,
-                        onBack,
-                        answer -> {
+        contentBox.getChildren().setAll(exerciseView.create(
+                exercise,
+                onBack,
+                answer -> {
+                    boolean correct = exerciseService.checkAnswer(
+                            exercise.id(), answer
+                    );
 
-                            boolean correct = exerciseService.checkAnswer(
-                                    exercise.id(),
-                                    answer
-                            );
+                    lessonProgressService.recordExerciseAttempt(
+                            currentLessonAttempt,
+                            exercise.id(),
+                            answer,
+                            correct
+                    );
 
-                            lessonProgressService.recordExerciseAttempt(
-                                    currentLessonAttempt,
-                                    exercise.id(),
-                                    answer,
-                                    correct
-                            );
-
-                            return correct;
-                        },
-                        this::nextExercise
-                )
-        );
+                    return correct;
+                },
+                this::nextExercise,
+                isFinalExam(),
+                currentExerciseIndex + 1,
+                currentExercises.size()
+        ));
     }
 
 
@@ -271,24 +270,61 @@ public class DashboardController {
 
 
     private void nextExercise() {
-
         currentExerciseIndex++;
 
         if (currentExerciseIndex < currentExercises.size()) {
-
             showExercise();
+            return;
+        }
 
+        if (isFinalExam()) {
+            finishFinalExam();
+            return;
+        }
+
+        lessonProgressService.completeLesson(currentLessonAttempt);
+        currentLessonAttempt = null;
+
+        if (practiceMode) {
+            showExercises();
         } else {
+            showCourseDetails(currentCourse);
+        }
+    }
 
-            lessonProgressService.completeLesson(currentLessonAttempt);
+    private boolean isFinalExam() {
+        return currentLesson != null
+                && A1_FINAL_EXAM_ID.equals(currentLesson.getId());
+    }
 
-            currentLessonAttempt = null;
+    private void finishFinalExam() {
+        boolean passed = lessonProgressService.completeExam(currentLessonAttempt);
 
-            if (practiceMode) {
-                showExercises();
-            } else {
-                showCourseDetails(currentCourse);
-            }
+        int correctAnswers = currentLessonAttempt.getCorrectCount();
+        int totalQuestions = currentLessonAttempt.getTotalCount();
+
+        int percentage = totalQuestions == 0 ? 0 : (int) Math.round(correctAnswers * 100.0 / totalQuestions);
+
+        currentLessonAttempt = null;
+
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle("Результат экзамена");
+        alert.setHeaderText(passed ? "Поздравляем! Экзамен сдан!" : "Экзамен не сдан");
+
+        alert.setContentText("Правильных ответов: " + correctAnswers + " из " + totalQuestions
+                        + "\nРезультат: " + percentage + "%"
+                        + "\nПроходной балл: "+EXAM_PASSING_PERCENT+"%"
+                        + (passed
+                        ? "\n\nТвой уровень английского повышен до A2!"
+                        : "\n\nДля перехода на следующий уровень нужно набрать не менее "+EXAM_PASSING_PERCENT+"%.")
+        );
+
+        alert.showAndWait();
+
+        if (passed) {
+            showCourseDetails(currentCourse);
+        } else {
+            startLesson();
         }
     }
 }
