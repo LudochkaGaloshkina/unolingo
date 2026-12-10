@@ -1,6 +1,7 @@
 
 package com.valek.view.dashboard;
 
+import com.valek.domain.ExerciseType;
 import com.valek.dto.learningdto.ExerciseDto;
 import com.valek.dto.learningdto.ExerciseOptionDto;
 
@@ -231,41 +232,27 @@ public class ExerciseView {
         VBox answerBox = new VBox(12);
         answerBox.setPadding(new Insets(10, 0, 10, 0));
 
-        switch (exercise.type()) {
+        ExerciseType type = parseType(exercise.type());
 
-            case "TRANSLATION":
-                return createTextAnswer(answerBox);
+        if (type == null) {
+            Label errorLabel = new Label(
+                    "Неизвестный тип упражнения."
+            );
 
-            case "MULTIPLE_CHOICE":
-                return createMultipleChoiceAnswer(
-                        exercise,
-                        answerBox
-                );
+            answerBox.getChildren().add(errorLabel);
 
-            case "FILL_IN_BLANK":
-                return createFillBlankAnswer(
-                        exercise,
-                        answerBox
-                );
-
-            case "WORD_ORDER":
-                return createWordOrderAnswer(
-                        exercise,
-                        answerBox
-                );
-
-            default:
-                Label errorLabel = new Label(
-                        "Неизвестный тип упражнения."
-                );
-
-                answerBox.getChildren().add(errorLabel);
-
-                return new AnswerControls(
-                        answerBox,
-                        () -> ""
-                );
+            return new AnswerControls(
+                    answerBox,
+                    () -> ""
+            );
         }
+
+        return switch (type) {
+            case TRANSLATION -> createTextAnswer(answerBox);
+            case MULTIPLE_CHOICE -> createMultipleChoiceAnswer(exercise, answerBox);
+            case FILL_IN_BLANK -> createFillBlankAnswer(exercise, answerBox);
+            case WORD_ORDER -> createWordOrderAnswer(exercise, answerBox);
+        };
     }
 
     private AnswerControls createFillBlankAnswer(
@@ -500,22 +487,17 @@ public class ExerciseView {
 
     private String getTypeName(String type) {
 
-        switch (type) {
+        ExerciseType exerciseType = parseType(type);
 
-            case "TRANSLATION":
-                return "ПЕРЕВОД";
+        return exerciseType == null ? type : exerciseType.getDisplayName();
+    }
 
-            case "MULTIPLE_CHOICE":
-                return "ВЫБОР ОТВЕТА";
+    private ExerciseType parseType(String rawType) {
 
-            case "FILL_IN_BLANK":
-                return "ЗАПОЛНИ ПРОПУСК";
-
-            case "WORD_ORDER":
-                return "ПОРЯДОК СЛОВ";
-
-            default:
-                return type;
+        try {
+            return ExerciseType.from(rawType);
+        } catch (IllegalArgumentException exception) {
+            return null;
         }
     }
 

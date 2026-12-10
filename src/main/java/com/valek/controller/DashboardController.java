@@ -1,39 +1,33 @@
-
 package com.valek.controller;
 
 import com.valek.dto.learningdto.ExerciseCatalogDto;
 import com.valek.dto.learningdto.ExerciseDto;
 import com.valek.dto.progressdto.ProgressSummaryDto;
 import com.valek.model.User;
-import com.valek.model.attempts.LessonAttempt;
 import com.valek.model.learningmodels.Course;
-import com.valek.model.learningmodels.CourseUnit;
 import com.valek.model.learningmodels.Lesson;
-import com.valek.service.learningservices.CourseService;
-import com.valek.service.learningservices.CourseUnitService;
-import com.valek.service.learningservices.ExerciseService;
-import com.valek.service.learningservices.LessonService;
-import com.valek.service.progress.LessonProgressService;
-import com.valek.service.progress.ProgressService;
+import com.valek.service.learning.LearningFlowService;
+import com.valek.service.learning.LessonLaunchResult;
+import com.valek.service.learning.LessonOutcome;
+import com.valek.service.learning.LessonSession;
 import com.valek.view.dashboard.*;
-
 import javafx.fxml.FXML;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.layout.VBox;
-
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Set;
 
+/**
+ * Роутер дашборда: переключает экраны и связывает их с прикладными сервисами.
+ * Состояние прохождения хранится в {@link LessonSession},
+ * сценарии обучения — в {@link LearningFlowService},
+ * диалоги — в {@link DashboardDialogs}.
+ */
 @Controller
 @RequiredArgsConstructor
 public class DashboardController {
-
-    private User user;
 
     private final HomeView homeView;
     private final CourseCatalogView courseCatalogView;
@@ -41,28 +35,14 @@ public class DashboardController {
     private final LessonView lessonView;
     private final ExerciseView exerciseView;
     private final ExerciseCatalogView exerciseCatalogView;
-
-    private final CourseService courseService;
-    private final CourseUnitService courseUnitService;
-
-    private final ExerciseService exerciseService;
-    private final LessonService lessonService;
-    private final LessonProgressService lessonProgressService;
-    private final ProgressService progressService;
     private final ProgressView progressView;
+    private final DashboardDialogs dialogs;
 
-    private List<ExerciseDto> currentExercises;
-    private int currentExerciseIndex;
+    private final LearningFlowService learningFlowService;
 
-    private Lesson currentLesson;
-    private Course currentCourse;
-    private LessonAttempt currentLessonAttempt;
-    private static final Set<Long> FINAL_EXAM_IDS = Set.of(
-            44L, 105L, 106L, 107L, 108L, 109L
-    );
-    public static final int EXAM_PASSING_PERCENT = 70;
-    // true — урок запущен из вкладки «Упражнения»
-    private boolean practiceMode;
+    private final LessonSession session = new LessonSession();
+
+    private User user;
 
     @FXML
     private Button homeButton;
@@ -102,11 +82,16 @@ public class DashboardController {
         setActiveButton(progressButton);
 
         ProgressSummaryDto summary =
-                progressService.getProgressSummary(user);
+                learningFlowService.getProgressSummary(user);
 
         contentBox.getChildren().setAll(
                 progressView.create(summary)
         );
+    }
+
+    public void setUser(User user) {
+        this.user = user;
+        showHome();
     }
 
     private void setActiveButton(Button button) {
@@ -118,15 +103,10 @@ public class DashboardController {
         button.getStyleClass().add("active");
     }
 
-    public void setUser(User user) {
-        this.user = user;
-        showHome();
-    }
-
     private void showHome() {
         contentBox.getChildren().setAll(homeView.create(
                 user,
-                progressService.getCompletedLessons(user),
+                learningFlowService.getCompletedLessonsCount(user),
                 this::continueLearning
         ));
     }
@@ -138,14 +118,16 @@ public class DashboardController {
     }
 
     private void showExercises() {
-        contentBox.getChildren().setAll(exerciseCatalogView.create(this::startPracticeLesson));
+        contentBox.getChildren().setAll(
+                exerciseCatalogView.create(this::startPracticeLesson)
+        );
     }
 
     private void showCourseDetails(Course course) {
-        currentCourse = course;
-        practiceMode = false;
+        session.openCourse(course);
 
-        Set<Long> completedLessonIds = progressService.getCompletedLessonIds(user);
+        Set<Long> completedLessonIds =
+                learningFlowService.getCompletedLessonIds(user);
 
         contentBox.getChildren().setAll(
                 courseDetailsView.create(
@@ -157,15 +139,9 @@ public class DashboardController {
         );
     }
 
-
     private void continueLearning() {
-
-        // Получаем опубликованный курс текущего уровня пользователя
-        Course currentLevelCourse = courseService.getPublishedCourses()
-                .stream()
-                .filter(course -> String.valueOf(course.getLevel())
-                        .equalsIgnoreCase(user.getLevel()))
-                .findFirst()
+        Course currentLevelCourse = learningFlowService
+                .findCurrentLevelCourse(user)
                 .orElse(null);
 
         if (currentLevelCourse == null) {
@@ -173,212 +149,127 @@ public class DashboardController {
             return;
         }
 
-        // Получаем завершённые пользователем уроки
-        Set<Long> completedLessonIds = progressService.getCompletedLessonIds(user);
-
-        // Собираем уроки курса в правильном порядке
-        List<Lesson> courseLessons = new ArrayList<>();
-
-        List<CourseUnit> units = courseUnitService.getUnitsByCourse(currentLevelCourse.getId());
-
-        for (CourseUnit unit : units) {
-            courseLessons.addAll(
-                    lessonService.getPublishedLessonsByUnit(unit.getId())
-            );
-        }
-
-        // Находим первый незавершённый урок
-        Lesson nextLesson = courseLessons.stream()
-                .filter(lesson -> !completedLessonIds.contains(lesson.getId()))
-                .findFirst()
+        Lesson nextLesson = learningFlowService
+                .findNextLesson(user, currentLevelCourse)
                 .orElse(null);
 
         if (nextLesson == null) {
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setTitle("Обучение завершено");
-            alert.setHeaderText("Поздравляем!");
-            alert.setContentText(
-                    "Ты завершил все доступные уроки уровня " +
-                            user.getLevel() + "!"
-            );
-            alert.showAndWait();
+            dialogs.showCourseCompleted(user.getLevel());
             return;
         }
 
-        currentCourse = currentLevelCourse;
-        practiceMode = false;
+        session.openCourse(currentLevelCourse);
 
         showLesson(nextLesson);
     }
 
-    private boolean isLessonUnlocked(Lesson targetLesson) {
-        Set<Long> completedLessonIds = progressService.getCompletedLessonIds(user);
-
-        return lessonService.isLessonUnlocked(targetLesson.getId(), completedLessonIds);
-    }
-
-
-    private void showLockedLessonMessage() {
-
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-
-        alert.setTitle("Урок заблокирован");
-        alert.setHeaderText("Этот урок пока недоступен");
-
-        alert.setContentText(
-                "Чтобы открыть этот урок, сначала заверши предыдущий урок курса."
-        );
-
-        alert.showAndWait();
-    }
-
     private void showLesson(Lesson lesson) {
-
-        if (!isLessonUnlocked(lesson)) {
-            showLockedLessonMessage();
+        if (!learningFlowService.isLessonUnlocked(user, lesson)) {
+            dialogs.showLockedLesson();
             return;
         }
 
-        currentLesson = lesson;
-        practiceMode = false;
+        session.openLesson(lesson, learningFlowService.isFinalExam(lesson));
 
         contentBox.getChildren().setAll(
                 lessonView.create(
                         lesson,
-                        () -> showCourseDetails(currentCourse),
+                        () -> showCourseDetails(session.getCourse()),
                         this::startLesson
                 )
         );
     }
 
-    // Запуск урока из каталога упражнений
-
     private void startPracticeLesson(ExerciseCatalogDto selectedLesson) {
-
-        currentLesson = lessonService.getPublishedLessonById(
+        Lesson lesson = learningFlowService.getPublishedLesson(
                 selectedLesson.lessonId()
         );
 
-        currentCourse = null;
-
-        practiceMode = true;
+        session.openPracticeLesson(lesson, learningFlowService.isFinalExam(lesson));
 
         startLesson();
     }
 
+    private void startLesson() {
+        LessonLaunchResult result = learningFlowService.launch(user, session);
+
+        switch (result) {
+            case LOCKED -> {
+                dialogs.showLockedLesson();
+
+                if (session.getCourse() != null) {
+                    showCourseDetails(session.getCourse());
+                } else {
+                    showLearning();
+                }
+            }
+            case NO_EXERCISES -> {
+                if (session.isPracticeMode()) {
+                    showExercises();
+                }
+            }
+            case STARTED -> showExercise();
+        }
+    }
+
     private void showExercise() {
-        if (currentExercises == null || currentExercises.isEmpty()) {
+        ExerciseDto exercise = session.getCurrentExercise();
+
+        if (exercise == null) {
             return;
         }
 
-        ExerciseDto exercise = currentExercises.get(currentExerciseIndex);
-
-        Runnable onBack = practiceMode
+        Runnable onBack = session.isPracticeMode()
                 ? this::showExercises
-                : () -> showLesson(currentLesson);
+                : () -> showLesson(session.getLesson());
 
-        contentBox.getChildren().setAll(exerciseView.create(exercise,
+        contentBox.getChildren().setAll(exerciseView.create(
+                exercise,
                 onBack,
-                answer -> {
-                    boolean correct = exerciseService.checkAnswer(
-                            exercise.id(), answer
-                    );
-
-                    lessonProgressService.recordExerciseAttempt(currentLessonAttempt, exercise.id(), answer, correct);
-
-                    return correct;
-                },
+                answer -> learningFlowService.submitAnswer(
+                        session,
+                        exercise.id(),
+                        answer
+                ),
                 this::nextExercise,
-                isFinalExam(),
-                currentExerciseIndex + 1,
-                currentExercises.size()
+                session.isFinalExam(),
+                session.getQuestionNumber(),
+                session.getTotalQuestions()
         ));
     }
 
-
-    public void startLesson() {
-
-
-        if (!practiceMode && !isLessonUnlocked(currentLesson)) {
-            showLockedLessonMessage();
-            showCourseDetails(currentCourse);
+    private void nextExercise() {
+        if (session.advance()) {
+            showExercise();
             return;
         }
 
-        currentExercises = exerciseService.getExercisesByLesson(currentLesson.getId());
+        finishLesson();
+    }
 
-        if (currentExercises.isEmpty()) {
+    private void finishLesson() {
+        LessonOutcome outcome = learningFlowService.complete(session);
 
-            if (practiceMode) {
-                showExercises();
+        if (outcome.isExam()) {
+            dialogs.showExamResult(outcome, user);
+
+            if (outcome.passed()) {
+                if (session.getCourse() != null) {
+                    showCourseDetails(session.getCourse());
+                } else {
+                    showLearning();
+                }
+            } else {
+                startLesson();
             }
 
             return;
         }
 
-        currentExerciseIndex = 0;
-
-        currentLessonAttempt = lessonProgressService.startLessonAttempt(user, currentLesson, currentExercises.size());
-
-        showExercise();
-    }
-
-
-    private void nextExercise() {
-        currentExerciseIndex++;
-
-        if (currentExerciseIndex < currentExercises.size()) {
-            showExercise();
-            return;
-        }
-
-        if (isFinalExam()) {
-            finishFinalExam();
-            return;
-        }
-
-        lessonProgressService.completeLesson(currentLessonAttempt);
-        currentLessonAttempt = null;
-
-        if (practiceMode) {
+        if (session.isPracticeMode()) {
             showExercises();
-        } else {
-            showCourseDetails(currentCourse);
-        }
-    }
-
-    private boolean isFinalExam() {
-        return currentLesson != null && lessonService.isFinalExam(currentLesson.getId());
-    }
-
-    private void finishFinalExam() {
-        boolean passed = lessonProgressService.completeExam(currentLessonAttempt);
-
-        int correctAnswers = currentLessonAttempt.getCorrectCount();
-        int totalQuestions = currentLessonAttempt.getTotalCount();
-
-        int percentage = totalQuestions == 0 ? 0 : (int) Math.round(correctAnswers * 100.0 / totalQuestions);
-
-        currentLessonAttempt = null;
-
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Результат экзамена");
-        alert.setHeaderText(passed ? "Поздравляем! Экзамен сдан!" : "Экзамен не сдан");
-
-        alert.setContentText("Правильных ответов: " + correctAnswers + " из " + totalQuestions
-                        + "\nРезультат: " + percentage + "%"
-                        + "\nПроходной балл: "+EXAM_PASSING_PERCENT+"%"
-                        + (passed
-                        ? "\n\nТвой уровень английского повышен до A2!"
-                        : "\n\nДля перехода на следующий уровень нужно набрать не менее "+EXAM_PASSING_PERCENT+"%.")
-        );
-
-        alert.showAndWait();
-
-        if (passed) {
-            showCourseDetails(currentCourse);
-        } else {
-            startLesson();
+        } else if (session.getCourse() != null) {
+            showCourseDetails(session.getCourse());
         }
     }
 }

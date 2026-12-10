@@ -34,4 +34,8 @@ public class Lesson {
     @OneToMany(mappedBy = "lesson", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("position ASC")
     private List<Exercise> exercises = new ArrayList<>();
+
+    public boolean isFinalExam() {
+        return unit != null && unit.isFinalExam();
+    }
 }

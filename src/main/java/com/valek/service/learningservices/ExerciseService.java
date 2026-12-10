@@ -1,26 +1,24 @@
 
 package com.valek.service.learningservices;
 
+import com.valek.domain.ExerciseType;
 import com.valek.dto.learningdto.ExerciseDto;
 import com.valek.dto.learningdto.ExerciseOptionDto;
 import com.valek.model.learningmodels.Exercise;
-import com.valek.model.learningmodels.ExerciseAcceptedAnswer;
-import com.valek.model.learningmodels.ExerciseOption;
 import com.valek.repository.learningreps.ExerciseRepository;
+import com.valek.service.learningservices.checking.AnswerCheckerFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
 public class ExerciseService {
 
     private final ExerciseRepository exerciseRepository;
+    private final AnswerCheckerFactory answerCheckerFactory;
 
     // Получение упражнений урока
     @Transactional(readOnly = true)
@@ -58,94 +56,8 @@ public class ExerciseService {
             return false;
         }
 
-        switch (exercise.getType()) {
+        ExerciseType type = ExerciseType.from(exercise.getType());
 
-            case "TRANSLATION":
-                return checkTextAnswer(exercise, userAnswer);
-
-            case "FILL_IN_BLANK":
-            case "MULTIPLE_CHOICE":
-                return checkMultipleChoice(exercise, userAnswer);
-
-            case "WORD_ORDER":
-                return checkWordOrder(exercise, userAnswer);
-
-            default:
-                return false;
-        }
-    }
-
-    private boolean checkTextAnswer(Exercise exercise, String userAnswer) {
-
-        String normalizedAnswer = normalize(userAnswer);
-
-        for (ExerciseAcceptedAnswer answer : exercise.getAcceptedAnswers()) {
-
-            String correctAnswer = normalize(answer.getAnswerText());
-
-            if (normalizedAnswer.equals(correctAnswer)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private boolean checkMultipleChoice(Exercise exercise, String userAnswer) {
-
-        Long selectedId;
-
-        try {
-            selectedId = Long.parseLong(userAnswer);
-        } catch (NumberFormatException exception) {
-            return false;
-        }
-
-        for (ExerciseOption option : exercise.getOptions()) {
-
-            if (option.getId().equals(selectedId) && option.isCorrect()) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private boolean checkWordOrder(Exercise exercise, String userAnswer) {
-
-        String[] selectedWords = userAnswer.split(",");
-
-        List<ExerciseOption> correctOptions = new ArrayList<>(exercise.getOptions());
-
-        correctOptions.sort(
-                Comparator.comparingInt(ExerciseOption::getPosition)
-        );
-
-        if (selectedWords.length != correctOptions.size()) {
-            return false;
-        }
-
-        for (int i = 0; i < selectedWords.length; i++) {
-
-            Long selectedId;
-
-            try {
-                selectedId = Long.parseLong(selectedWords[i].trim());
-            } catch (NumberFormatException exception) {
-                return false;
-            }
-
-            if (!correctOptions.get(i).getId().equals(selectedId)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private String normalize(String answer) {
-        return answer.trim()
-                .replaceAll("\\s+", " ")
-                .toLowerCase(Locale.ROOT);
+        return answerCheckerFactory.getChecker(type).check(exercise, userAnswer);
     }
 }

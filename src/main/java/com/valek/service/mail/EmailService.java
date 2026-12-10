@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-public class EmailService {
+public class EmailService implements MailSender {
 
     private final JavaMailSender mailSender;
 
@@ -21,6 +21,7 @@ public class EmailService {
         System.out.println("Gmail из настроек: " + sender);
     }
 
+    @Override
     public void sendEmail(String recipient, String subject, String text) {
         SimpleMailMessage message = new SimpleMailMessage();
 

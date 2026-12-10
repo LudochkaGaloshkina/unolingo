@@ -1,5 +1,6 @@
 package com.valek.service.progress;
 
+import com.valek.domain.ProgressStatus;
 import com.valek.dto.progressdto.DailyXpDto;
 import com.valek.dto.progressdto.ProgressSummaryDto;
 import com.valek.model.User;
@@ -30,7 +31,7 @@ public class ProgressService {
 
         summary.setTotalXp(userDailyStatsRepository.calculateTotalXp(userID));
 
-        summary.setCompletedLessons(userLessonProgressRepository.countByUser_IdAndStatus(userID, "COMPLETED"));
+        summary.setCompletedLessons(userLessonProgressRepository.countByUser_IdAndStatus(userID, ProgressStatus.COMPLETED));
 
         summary.setTotalAttempts(lessonAttemptRepository.countByUser_Id(userID));
 
@@ -78,7 +79,7 @@ public class ProgressService {
     public Set<Long> getCompletedLessonIds(User user) {
         return userLessonProgressRepository.findByUser_Id(user.getId())
                 .stream()
-                .filter(progress -> "COMPLETED".equals(progress.getStatus()))
+                .filter(progress -> progress.getStatus() == ProgressStatus.COMPLETED)
                 .map(progress -> progress.getLesson().getId())
                 .collect(Collectors.toSet());
     }
@@ -86,7 +87,7 @@ public class ProgressService {
     public long getCompletedLessons(User user) {
         return userLessonProgressRepository.countByUser_IdAndStatus(
                 user.getId(),
-                "COMPLETED"
+                ProgressStatus.COMPLETED
         );
     }
 }

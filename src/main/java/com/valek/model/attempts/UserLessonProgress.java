@@ -1,5 +1,6 @@
 package com.valek.model.attempts;
 
+import com.valek.domain.ProgressStatus;
 import com.valek.model.User;
 import com.valek.model.learningmodels.Lesson;
 import jakarta.persistence.*;
@@ -26,8 +27,9 @@ public class UserLessonProgress {
     @JoinColumn(name = "lesson_id", nullable = false)
     private Lesson lesson;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private String status = "NOT_STARTED";
+    private ProgressStatus status = ProgressStatus.NOT_STARTED;
 
     @Column(name = "best_score", nullable = false)
     private int bestScore = 0;

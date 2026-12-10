@@ -1,14 +1,12 @@
 package com.valek;
 
+import com.valek.view.navigation.FxmlViews;
+import com.valek.view.navigation.ViewNavigator;
 import javafx.application.Application;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Scene;
 import javafx.scene.image.Image;
 import javafx.stage.Stage;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
-
-import java.io.IOException;
 
 public class Main extends Application {
 
@@ -20,22 +18,15 @@ public class Main extends Application {
     }
 
     @Override
-    public void start(Stage stage) throws IOException {
+    public void start(Stage stage) {
         Image applicationIcon = new Image(getClass().getResourceAsStream("/images/shark-logo.png"));
 
         stage.getIcons().add(applicationIcon);
 
-        FXMLLoader loader = new FXMLLoader(
-                getClass().getResource("/fxml/AuthPages/login.fxml")
-        );
-        loader.setControllerFactory(context::getBean);
+        ViewNavigator viewNavigator = context.getBean(ViewNavigator.class);
 
-        Scene scene = new Scene(loader.load());
+        viewNavigator.open(FxmlViews.LOGIN, stage);
 
-        stage.setTitle("Unolingo");
-        stage.setScene(scene);
-
-        stage.setMaximized(true);
         stage.show();
     }
 

@@ -1,5 +1,6 @@
 package com.valek.repository.attemptreps;
 
+import com.valek.domain.ProgressStatus;
 import com.valek.model.attempts.UserLessonProgress;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -19,5 +20,5 @@ public interface UserLessonProgressRepository extends JpaRepository<UserLessonPr
 
     List<UserLessonProgress> findByUser_Id(Long userId);
 
-    long countByUser_IdAndStatus(Long userId, String status);
+    long countByUser_IdAndStatus(Long userId, ProgressStatus status);
 }

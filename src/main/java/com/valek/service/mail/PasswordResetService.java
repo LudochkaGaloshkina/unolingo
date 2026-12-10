@@ -4,9 +4,10 @@ import com.valek.model.PasswordResetToken;
 import com.valek.model.User;
 import com.valek.repository.PasswordResetTokenRepository;
 import com.valek.repository.UserRepository;
+import com.valek.service.security.PasswordHasher;
+import com.valek.service.security.PasswordPolicy;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.mindrot.jbcrypt.BCrypt;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
@@ -19,7 +20,8 @@ public class PasswordResetService {
 
     private final UserRepository userRepository;
     private final PasswordResetTokenRepository tokenRepository;
-    private final EmailService emailService;
+    private final MailSender mailSender;
+    private final PasswordHasher passwordHasher;
     static final int CodeExpiredTime = 10;
 
     private final SecureRandom random = new SecureRandom();
@@ -50,7 +52,7 @@ public class PasswordResetService {
         tokenRepository.deleteByEmail(user.getEmail());
         tokenRepository.save(token);
 
-        emailService.sendEmail(
+        mailSender.sendEmail(
                 user.getEmail(),
                 "Восстановление пароля Unolingo",
                 "Ваш код восстановления пароля: " + code
@@ -69,11 +71,7 @@ public class PasswordResetService {
             throw new IllegalArgumentException("Заполните все поля.");
         }
 
-        if (newPassword.length() < 8) {
-            throw new IllegalArgumentException(
-                    "Пароль должен содержать минимум 8 символов."
-            );
-        }
+        PasswordPolicy.requireValid(newPassword);
 
         User user = userRepository
                 .findByEmailIgnoreCase(email.trim())
@@ -99,10 +97,7 @@ public class PasswordResetService {
             );
         }
 
-        String passwordHash = BCrypt.hashpw(
-                newPassword,
-                BCrypt.gensalt(12)
-        );
+        String passwordHash = passwordHasher.hash(newPassword);
 
         user.setPasswordHash(passwordHash);
         userRepository.save(user);

@@ -1,10 +1,12 @@
 
 package com.valek.service;
 
+import com.valek.domain.EnglishLevel;
 import com.valek.model.User;
 import com.valek.repository.UserRepository;
+import com.valek.service.security.PasswordHasher;
+import com.valek.service.security.PasswordPolicy;
 import lombok.RequiredArgsConstructor;
-import org.mindrot.jbcrypt.BCrypt;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -15,6 +17,7 @@ import java.util.regex.Pattern;
 public class AuthService {
 
     private final UserRepository userRepository;
+    private final PasswordHasher passwordHasher;
 
     private static final Pattern EMAIL_PATTERN =
             Pattern.compile("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$");
@@ -46,13 +49,13 @@ public class AuthService {
             );
         }
 
-        if (password.length() < 8) {
-            throw new IllegalArgumentException(
-                    "Пароль должен содержать минимум 8 символов."
-            );
-        }
+        PasswordPolicy.requireValid(password);
 
-        if (level == null || !level.matches("A[12]|B[12]|C[12]")) {
+        EnglishLevel englishLevel;
+
+        try {
+            englishLevel = EnglishLevel.from(level);
+        } catch (IllegalArgumentException exception) {
             throw new IllegalArgumentException(
                     "Выберите корректный уровень английского."
             );
@@ -70,17 +73,14 @@ public class AuthService {
             );
         }
 
-        String passwordHash = BCrypt.hashpw(
-                password,
-                BCrypt.gensalt(12)
-        );
+        String passwordHash = passwordHasher.hash(password);
 
         User user = new User();
         user.setUsername(username);
         user.setEmail(email);
         user.setPasswordHash(passwordHash);
         user.setRole("USER");
-        user.setLevel(level);
+        user.setLevel(englishLevel.name());
         user.setCreatedAt(LocalDateTime.now());
 
         userRepository.save(user);
@@ -101,7 +101,7 @@ public class AuthService {
             return null;
         }
 
-        if (!BCrypt.checkpw(password, user.getPasswordHash())) {
+        if (!passwordHasher.matches(password, user.getPasswordHash())) {
             return null;
         }
 

@@ -33,7 +33,7 @@ public class LessonService {
                         lesson.getDescription(),
                         lesson.getUnit().getTitle(),
                         lesson.getUnit().getCourse().getTitle(),
-                        String.valueOf(lesson.getUnit().getCourse().getLevel())
+                        lesson.getUnit().getCourse().getLevel()
                 )).toList();
     }
 
@@ -44,7 +44,7 @@ public class LessonService {
                         new IllegalArgumentException("Урок не найден или не опубликован")
                 );
 
-        return "Final Exam".equalsIgnoreCase(lesson.getUnit().getTitle());
+        return lesson.isFinalExam();
     }
 
     @Transactional(readOnly = true)
