@@ -27,22 +27,29 @@ public class LessonService {
 
         List<Lesson> lessons = lessonRepository.findByPublishedTrueOrderByPositionAsc();
 
-        return lessons.stream()
-                .map(lesson -> new ExerciseCatalogDto(
+        return lessons.stream().map(lesson -> new ExerciseCatalogDto(
                         lesson.getId(),
                         lesson.getTitle(),
                         lesson.getDescription(),
                         lesson.getUnit().getTitle(),
                         lesson.getUnit().getCourse().getTitle(),
                         String.valueOf(lesson.getUnit().getCourse().getLevel())
-                ))
-                .toList();
+                )).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isFinalExam(Long lessonId) {
+        Lesson lesson = lessonRepository.findByIdAndPublishedTrue(lessonId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Урок не найден или не опубликован")
+                );
+
+        return "Final Exam".equalsIgnoreCase(lesson.getUnit().getTitle());
     }
 
     @Transactional(readOnly = true)
     public Lesson getPublishedLessonById(Long lessonId) {
-        return lessonRepository.findByIdAndPublishedTrue(lessonId)
-                .orElseThrow(() ->
+        return lessonRepository.findByIdAndPublishedTrue(lessonId).orElseThrow(() ->
                         new IllegalArgumentException("Урок не найден или не опубликован")
                 );
     }
@@ -50,8 +57,7 @@ public class LessonService {
     @Transactional(readOnly = true)
     public boolean isLessonUnlocked(Long lessonId, Set<Long> completedLessonIds) {
 
-        Lesson targetLesson = lessonRepository.findByIdAndPublishedTrue(lessonId)
-                .orElseThrow(() ->
+        Lesson targetLesson = lessonRepository.findByIdAndPublishedTrue(lessonId).orElseThrow(() ->
                         new IllegalArgumentException("Урок не найден или не опубликован")
                 );
 
@@ -63,9 +69,7 @@ public class LessonService {
                         lesson.getUnit().getCourse().getId().equals(courseId)
                 )
                 .sorted(
-                        Comparator
-                                .comparing((Lesson lesson) -> lesson.getUnit().getPosition())
-                                .thenComparing(Lesson::getPosition)
+                        Comparator.comparing((Lesson lesson) -> lesson.getUnit().getPosition()).thenComparing(Lesson::getPosition)
                 )
                 .toList();
 
@@ -74,14 +78,12 @@ public class LessonService {
         for (Lesson lesson : courseLessons) {
 
             if (lesson.getId().equals(lessonId)) {
-                return previousLessonsCompleted
-                        || completedLessonIds.contains(lessonId);
+                return previousLessonsCompleted || completedLessonIds.contains(lessonId);
             }
 
             boolean isCompleted = completedLessonIds.contains(lesson.getId());
 
-            previousLessonsCompleted =
-                    previousLessonsCompleted && isCompleted;
+            previousLessonsCompleted = previousLessonsCompleted && isCompleted;
         }
 
         return false;

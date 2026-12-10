@@ -86,9 +86,7 @@ public class LoginController {
 
         } catch (DataAccessException e) {
             messageLabel.setStyle("-fx-text-fill: #d64545;");
-            messageLabel.setText(
-                    "Не удалось выполнить вход. Проверьте подключение к БД."
-            );
+            messageLabel.setText("Не удалось выполнить вход. Проверьте подключение к БД.");
             e.printStackTrace();
 
         } catch (IOException e) {

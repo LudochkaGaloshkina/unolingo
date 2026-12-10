@@ -115,8 +115,7 @@ public class ExerciseService {
 
         String[] selectedWords = userAnswer.split(",");
 
-        List<ExerciseOption> correctOptions =
-                new ArrayList<>(exercise.getOptions());
+        List<ExerciseOption> correctOptions = new ArrayList<>(exercise.getOptions());
 
         correctOptions.sort(
                 Comparator.comparingInt(ExerciseOption::getPosition)

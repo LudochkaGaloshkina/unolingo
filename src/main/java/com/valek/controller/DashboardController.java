@@ -57,7 +57,9 @@ public class DashboardController {
     private Lesson currentLesson;
     private Course currentCourse;
     private LessonAttempt currentLessonAttempt;
-    public static final Long A1_FINAL_EXAM_ID = 44L;
+    private static final Set<Long> FINAL_EXAM_IDS = Set.of(
+            44L, 105L, 106L, 107L, 108L, 109L
+    );
     public static final int EXAM_PASSING_PERCENT = 70;
     // true — урок запущен из вкладки «Упражнения»
     private boolean practiceMode;
@@ -275,20 +277,14 @@ public class DashboardController {
                 ? this::showExercises
                 : () -> showLesson(currentLesson);
 
-        contentBox.getChildren().setAll(exerciseView.create(
-                exercise,
+        contentBox.getChildren().setAll(exerciseView.create(exercise,
                 onBack,
                 answer -> {
                     boolean correct = exerciseService.checkAnswer(
                             exercise.id(), answer
                     );
 
-                    lessonProgressService.recordExerciseAttempt(
-                            currentLessonAttempt,
-                            exercise.id(),
-                            answer,
-                            correct
-                    );
+                    lessonProgressService.recordExerciseAttempt(currentLessonAttempt, exercise.id(), answer, correct);
 
                     return correct;
                 },
@@ -352,8 +348,7 @@ public class DashboardController {
     }
 
     private boolean isFinalExam() {
-        return currentLesson != null
-                && A1_FINAL_EXAM_ID.equals(currentLesson.getId());
+        return currentLesson != null && lessonService.isFinalExam(currentLesson.getId());
     }
 
     private void finishFinalExam() {

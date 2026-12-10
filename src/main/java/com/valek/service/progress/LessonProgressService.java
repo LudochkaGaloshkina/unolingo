@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -190,23 +191,25 @@ public class LessonProgressService {
             return false;
         }
 
+        String examLevel = String.valueOf(lessonAttempt.getLesson().getUnit().getCourse().getLevel());
+
         updateLessonProgress(lessonAttempt);
         updateDailyStats(lessonAttempt);
-        upgradeUserLevel(lessonAttempt.getUser());
+        upgradeUserLevel(lessonAttempt.getUser(), examLevel);
         return true;
     }
 
     @Transactional
-    public void upgradeUserLevel(User user) {
-        if ("A1".equalsIgnoreCase(user.getLevel())) {
-            user.setLevel("A2");
-        }
-        else if("A2".equalsIgnoreCase(user.getLevel())) user.setLevel("B1");
-        else if("B1".equalsIgnoreCase(user.getLevel())) user.setLevel("B2");
-        else if("B2".equalsIgnoreCase(user.getLevel())) user.setLevel("C1");
-        else if("C1".equalsIgnoreCase(user.getLevel())) user.setLevel("C2");
-        else return;
+    public void upgradeUserLevel(User user, String examLevel) {
+        List<String> levels = List.of(
+                "A1", "A2", "B1", "B2", "C1", "C2"
+        );
 
-        userRepository.save(user);
+        if(user.getLevel().equalsIgnoreCase("C2")) return;
+
+        else if(examLevel.equalsIgnoreCase(user.getLevel())) {
+            user.setLevel(levels.get(levels.indexOf(user.getLevel())+1));
+            userRepository.save(user);
+        }
     }
 }

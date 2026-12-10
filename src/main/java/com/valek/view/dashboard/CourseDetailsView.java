@@ -35,12 +35,7 @@ public class CourseDetailsView {
     private final CourseUnitService courseUnitService;
     private final LessonService lessonService;
 
-    public VBox create(
-            Course course,
-            Set<Long> completedLessonIds,
-            Runnable onBack,
-            Consumer<Lesson> onLessonSelected
-    ) {
+    public VBox create(Course course, Set<Long> completedLessonIds, Runnable onBack, Consumer<Lesson> onLessonSelected) {
 
         VBox root = new VBox(20);
         root.setPadding(new Insets(20));
@@ -63,8 +58,7 @@ public class CourseDetailsView {
 
         // Получение разделов и уроков
 
-        List<CourseUnit> units =
-                courseUnitService.getUnitsByCourse(course.getId());
+        List<CourseUnit> units = courseUnitService.getUnitsByCourse(course.getId());
 
         Map<Long, List<Lesson>> lessonsByUnit = new HashMap<>();
         Map<Long, Boolean> unlockedLessonIds = new HashMap<>();
@@ -112,9 +106,7 @@ public class CourseDetailsView {
 
         // Расчёт прогресса
 
-        double progress = totalLessons == 0
-                ? 0
-                : (double) completedLessons / totalLessons;
+        double progress = totalLessons == 0 ? 0 : (double) completedLessons / totalLessons;
 
         int progressPercent = (int) Math.round(progress * 100);
 
@@ -304,13 +296,7 @@ public class CourseDetailsView {
 
     // Создание карточки раздела
 
-    private VBox createUnitCard(
-            CourseUnit unit,
-            List<Lesson> lessons,
-            Set<Long> completedLessonIds,
-            Map<Long, Boolean> unlockedLessonIds,
-            Consumer<Lesson> onLessonSelected
-    ) {
+    private VBox createUnitCard(CourseUnit unit, List<Lesson> lessons, Set<Long> completedLessonIds, Map<Long, Boolean> unlockedLessonIds, Consumer<Lesson> onLessonSelected) {
 
         VBox unitCard = new VBox(18);
         unitCard.setPadding(new Insets(20));

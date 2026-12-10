@@ -19,12 +19,7 @@ public class AuthService {
     private static final Pattern EMAIL_PATTERN =
             Pattern.compile("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$");
 
-    public void register(
-            String username,
-            String email,
-            String password,
-            String level
-    ) {
+    public void register(String username, String email, String password, String level) {
 
         username = username.trim();
         email = email.trim().toLowerCase();

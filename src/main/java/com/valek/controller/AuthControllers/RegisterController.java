@@ -102,9 +102,7 @@ public class RegisterController {
             showError(e.getMessage());
 
         } catch (DataAccessException e) {
-            showError(
-                    "Не удалось зарегистрироваться. Проверьте подключение к БД."
-            );
+            showError("Не удалось зарегистрироваться. Проверьте подключение к БД.");
             e.printStackTrace();
         }
     }
